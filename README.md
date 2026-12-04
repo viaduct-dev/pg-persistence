@@ -30,14 +30,22 @@ It explains how the sample was built, how to define its GraphQL schema, generate
 and Liquibase review files, and start it locally. The sample has separate database and computed
 Viaduct tenants and generates its database from SDL and schema-adjacent persistence policy.
 
-Apply PG Persistence to each Viaduct module that owns database nodes. The module must already apply the Viaduct module plugin and its Kotlin/KSP setup. For a single-project application:
+PG Persistence has two Gradle extension scopes. Use the settings-registered application extension to generate one persistence model from the application's full validated central schema. Use the module extension when persistence output belongs to one tenant module.
 
 ```kotlin
 // settings.gradle.kts
 pluginManagement {
+    val viaductVersion: String by settings
+    val persistenceVersion: String by settings
     repositories {
         maven("https://central.sonatype.com/repository/maven-snapshots/")
+        mavenCentral()
         gradlePluginPortal()
+    }
+    plugins {
+        id("com.airbnb.viaduct.settings-gradle-plugin") version viaductVersion
+        id("com.airbnb.viaduct.kotlinapi") version viaductVersion
+        id("dev.viaduct.pg-persistence.application") version persistenceVersion
     }
 }
 
@@ -47,44 +55,36 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
+
+plugins {
+    id("com.airbnb.viaduct.settings-gradle-plugin")
+    id("com.airbnb.viaduct.kotlinapi") apply false
+    id("dev.viaduct.pg-persistence.application") apply false
+}
+
+includeViaductApplication {
+    usePlugin("com.airbnb.viaduct.kotlinapi")
+    usePlugin("dev.viaduct.pg-persistence.application")
+    project(":")
+    modulePackagePrefix("com.example")
+    includeModule { project(":database"); modulePackageSuffix("database") }
+}
 ```
 
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("com.airbnb.viaduct.application-gradle-plugin") version "<viaduct-version>"
-    id("com.airbnb.viaduct.module-gradle-plugin") version "<viaduct-version>"
-    id("dev.viaduct.pg-persistence") version "0.1.0-viaduct3-SNAPSHOT"
+    id("org.jetbrains.kotlin.jvm")
 }
 
 dependencies {
-    implementation("dev.viaduct.persistence:runtime:0.1.0-viaduct3-SNAPSHOT")
+    implementation("dev.viaduct.persistence:runtime:<persistence-version>")
 }
 ```
 
-The runtime is a Maven dependency of the application. The snapshot repository above provides the current `0.1.0-viaduct3-SNAPSHOT`; released versions are available from Maven Central.
+The application extension registers PG Persistence through Viaduct Settings. Its selective-node schema contributions are added before central-schema assembly; persistence generation consumes Viaduct's validated `centralSchemaFiles` after central assembly, before final-schema assembly. This keeps generation attached to the schema lifecycle rather than looking up task names.
 
-This compatibility branch targets Viaduct `3.0.0-rc.2`, Kotlin 2.3.21, and
-KSP 2.3.7, with persistence version `0.1.0-viaduct3-SNAPSHOT`. Select that
-version for both the Gradle plugin and every persistence module. Applications
-should pin the timestamped snapshot build after publication.
-
-Viaduct 3 removed public selection metadata methods; the runtime now obtains
-root-type metadata through `InternalSelectionSet` and engine selections through
-`EngineSelectionSetProvider`. These internal APIs require matching Viaduct and
-persistence builds. The older `0.1.0-SNAPSHOT` targets Viaduct 2.1 and must not
-be combined with Viaduct 3. The same adapter has also passed local tests against
-Treehouse master `ec7fad1` (a Viaduct 4 source build).
-`VIADUCT_MAVEN_REPOSITORY` can select an isolated source-built Viaduct Maven
-repository for exact-master compatibility checks.
-
-Plugin tests put the matching Kotlin standard library and reflection runtime
-ahead of the Kotlin 2.0 jars bundled with Gradle 8's `gradleApi()` dependency.
-Otherwise, Kotlin 2.3 coroutine debug metadata fails during exception recovery
-with assertions enabled and can stall a test worker. The existing retry
-regressions exercise that path with assertions enabled.
-
-For a multi-project application, apply PG Persistence to the database-owning modules, not just the application project. Each module supplies its schema to the application's normal `assembleViaductCentralSchema` task.
+For module-scoped output, apply `dev.viaduct.pg-persistence` in the selected tenant's `build.gradle.kts` alongside the Viaduct module Kotlin and KSP plugins. The module must be included in the application's `includeViaductApplication` topology.
 
 ## Define Persistent Types
 
@@ -354,7 +354,7 @@ Add the optional JDBC artifact and a PostgreSQL driver:
 
 ```kotlin
 dependencies {
-    implementation("dev.viaduct.persistence:jdbc:0.1.0-SNAPSHOT")
+    implementation("dev.viaduct.persistence:jdbc:<persistence-version>")
     runtimeOnly("org.postgresql:postgresql:42.7.5")
 }
 ```

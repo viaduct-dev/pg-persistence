@@ -206,12 +206,19 @@ class PersistencePlacementTest {
     @Test
     fun `empty assembled metadata directory cannot silently restore legacy placement`() {
         val (schema, _) = fixture()
-        check(schema.resolve(".persistence").mkdirs())
+        val manifest = schema.resolve(".persistence/${PersistenceModuleManifest.FILE_NAME}")
+        val placement = metadata("required", "com.example.people", "people", listOf("Person"))
+        val schemaFiles = schema.walkTopDown().filter { it.isFile && it.extension == "graphqls" }.toList()
+        PersistenceModuleManifest.write(
+            manifest.parentFile,
+            emptyList(),
+            schemaFiles + placement,
+        )
         assertContains(
             assertFailsWith<IllegalArgumentException> {
-                PersistenceSchemaModelLoader.build(schema, null)
+                PersistenceSchemaModelLoader.build(schema, null, modulePlacementArtifacts = listOf(manifest))
             }.message.orEmpty(),
-            "Missing persistence placement metadata",
+            "Missing persistence placement artifacts",
         )
     }
 

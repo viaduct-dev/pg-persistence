@@ -1,6 +1,7 @@
 package dev.viaduct.persistence.gradle
 
 import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.TaskProvider
 
 private typealias EffectiveModelTask = TaskProvider<BuildEffectiveHibernateModelTask>
@@ -10,6 +11,7 @@ private typealias SchemaDiffTask = TaskProvider<HibernateSchemaDiffTask>
 internal class HibernateDiffTaskRegistrar(
     private val project: Project,
     private val extension: ViaductPgPersistenceExtension,
+    private val centralSchemaFiles: FileCollection,
     private val layout: PersistenceBuildLayout,
 ) {
     fun register(effective: TaskProvider<BuildEffectiveHibernateModelTask>) {
@@ -50,7 +52,7 @@ internal class HibernateDiffTaskRegistrar(
                 val diffFile =
                     project.layout.buildDirectory
                         .file("schema-diff/hibernate-raw-review.postgresql.sql")
-                task.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+                task.centralSchemaFiles.from(centralSchemaFiles)
                 task.mappingFile.set(
                     layout.generatedRoot.map { root ->
                         root.file("resources/META-INF/viaduct-persistence.hbm.xml")

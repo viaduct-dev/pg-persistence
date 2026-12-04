@@ -327,7 +327,7 @@ private class TenantDatabaseFixture(
         val project = ProjectBuilder.builder().withProjectDir(generatedDirectory).build()
         val output = generatedDirectory.resolve("snapshot.json")
         project.tasks.register("snapshot", HibernateSchemaSnapshotTask::class.java).get().apply {
-            centralSchemaDirectory.set(schemaDirectory)
+            centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
             persistenceConfigFile.from(listOfNotNull(policyFile))
             modulePlacementArtifacts.from(placements)
             mappingFile.set(generatedDirectory.resolve("resources/META-INF/viaduct-persistence.hbm.xml"))
@@ -344,7 +344,7 @@ private class TenantDatabaseFixture(
         val project = ProjectBuilder.builder().withProjectDir(generatedDirectory).build()
         val output = generatedDirectory.resolve("diff.postgresql.sql")
         project.tasks.register("diff", HibernateSchemaDiffTask::class.java).get().apply {
-            centralSchemaDirectory.set(schemaDirectory)
+            centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
             persistenceConfigFile.from(listOfNotNull(policyFile))
             modulePlacementArtifacts.from(placements)
             mappingFile.set(generatedDirectory.resolve("resources/META-INF/viaduct-persistence.hbm.xml"))

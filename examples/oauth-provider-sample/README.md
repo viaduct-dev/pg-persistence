@@ -113,7 +113,7 @@ directory:
 
 ```bash
 cd backend
-mise exec -- ./gradlew :database:buildViaductEffectiveModel
+mise exec -- ./gradlew buildViaductEffectiveModel
 ```
 
 The task builds the tenant and derives the database model from the assembled GraphQL schema and
@@ -121,7 +121,7 @@ persistence policy.
 It generates SQL without connecting to PostgreSQL. Inspect the complete fresh-database script:
 
 ```bash
-cat database/build/generated/viaduct-effective-model/META-INF/schema-create.sql
+cat build/generated/viaduct-effective-model/META-INF/schema-create.sql
 ```
 
 For example, the `Group` declaration and its uniqueness policy above produce this table definition,

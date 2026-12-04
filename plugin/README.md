@@ -1,16 +1,20 @@
 # Gradle Plugin
 
-The `dev.viaduct.pg-persistence` plugin generates a Hibernate and PostgreSQL persistence
-model from an assembled Viaduct GraphQL schema.
+PG Persistence has two extension scopes. The settings-registered application extension builds one
+Hibernate and PostgreSQL persistence model from the full validated schema. The
+`dev.viaduct.pg-persistence` module extension builds that model in a selected tenant module. Both
+consume Viaduct's central schema provider; see the repository [Install guide](../README.md#install).
 
 The plugin is the build-time half of the persistence integration. Pair it with
 `dev.viaduct.persistence:runtime` to read and write application data through pg_graphql.
 
 ```kotlin
+// Module extension in the selected persistence tenant's build.gradle.kts
 plugins {
-    kotlin("jvm")
-    id("com.airbnb.viaduct.application-gradle-plugin") version "<viaduct-version>"
-    id("dev.viaduct.pg-persistence") version "0.1.0-SNAPSHOT"
+    id("org.jetbrains.kotlin.jvm")
+    id("com.google.devtools.ksp")
+    id("com.airbnb.viaduct.module-kotlin-gradle-plugin")
+    id("dev.viaduct.pg-persistence") version "<persistence-version>"
 }
 
 ```

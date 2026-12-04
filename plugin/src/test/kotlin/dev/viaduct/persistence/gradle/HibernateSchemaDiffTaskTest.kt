@@ -80,15 +80,10 @@ class HibernateSchemaDiffTaskTest {
             val mappingFile = projectDirectory.resolve("mapping.hbm.xml")
             mappingFile.writeText(mappingXml())
             val diffFile = projectDirectory.resolve("schema-diff/review.h2.sql")
-            val task =
-                ProjectBuilder
-                    .builder()
-                    .withProjectDir(projectDirectory)
-                    .build()
-                    .tasks
-                    .create("hibernateSchemaDiffRaw", HibernateSchemaDiffTask::class.java)
+            val project = ProjectBuilder.builder().withProjectDir(projectDirectory).build()
+            val task = project.tasks.create("hibernateSchemaDiffRaw", HibernateSchemaDiffTask::class.java)
 
-            task.centralSchemaDirectory.set(schemaDirectory)
+            task.centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
             task.mappingFile.set(mappingFile)
             task.modelClasspath.from(classpath())
             task.implicitNamingStrategyClassName.set(ViaductImplicitNamingStrategy::class.java.name)
@@ -125,14 +120,10 @@ class HibernateSchemaDiffTaskTest {
         config: File,
         diffFile: File,
     ): HibernateSchemaDiffTask =
-        ProjectBuilder
-            .builder()
-            .withProjectDir(projectDirectory)
-            .build()
-            .tasks
-            .create("hibernateSemanticNotNullDiff", HibernateSchemaDiffTask::class.java)
+        ProjectBuilder.builder().withProjectDir(projectDirectory).build().let { project ->
+            project.tasks.create("hibernateSemanticNotNullDiff", HibernateSchemaDiffTask::class.java)
             .apply {
-                centralSchemaDirectory.set(schemaDirectory)
+                centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
                 mappingFile.set(generated.resolve("resources/META-INF/viaduct-persistence.hbm.xml"))
                 modelClasspath.from(classpath())
                 persistenceConfigFile.from(config)
@@ -144,6 +135,7 @@ class HibernateSchemaDiffTaskTest {
                 targetPassword.set("")
                 this.diffFile.set(diffFile)
             }
+        }
 
     private fun mappingXml(): String =
         """

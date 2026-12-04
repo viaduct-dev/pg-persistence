@@ -26,14 +26,9 @@ class RetryableTransactionSchemaTest {
     @Test
     fun `schema diff creates the record in its private schema`() =
         withModel { directory, schema, policy, mapping ->
-            val task =
-                ProjectBuilder
-                    .builder()
-                    .withProjectDir(directory)
-                    .build()
-                    .tasks
-                    .create("diff", HibernateSchemaDiffTask::class.java)
-            task.centralSchemaDirectory.set(schema)
+            val project = ProjectBuilder.builder().withProjectDir(directory).build()
+            val task = project.tasks.create("diff", HibernateSchemaDiffTask::class.java)
+            task.centralSchemaFiles.from(project.fileTree(schema) { tree -> tree.include("**/*.graphqls") })
             task.persistenceConfigFile.from(policy)
             task.mappingFile.set(mapping)
             task.modelClasspath.from(classpath())
@@ -127,14 +122,9 @@ class RetryableTransactionSchemaTest {
         policy: File,
         mapping: File,
     ): String {
-        val task =
-            ProjectBuilder
-                .builder()
-                .withProjectDir(directory)
-                .build()
-                .tasks
-                .create("snapshot", HibernateSchemaSnapshotTask::class.java)
-        task.centralSchemaDirectory.set(schema)
+        val project = ProjectBuilder.builder().withProjectDir(directory).build()
+        val task = project.tasks.create("snapshot", HibernateSchemaSnapshotTask::class.java)
+        task.centralSchemaFiles.from(project.fileTree(schema) { tree -> tree.include("**/*.graphqls") })
         task.persistenceConfigFile.from(policy)
         task.mappingFile.set(mapping)
         task.modelClasspath.from(classpath())

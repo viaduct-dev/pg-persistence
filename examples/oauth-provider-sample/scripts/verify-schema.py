@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 backend = Path("backend").resolve()
 generated = backend / "database/build/generated"
 directories = ("viaduct-persistence", "viaduct-effective-model")
-tasks = [":database:generateViaductPgPersistenceModel", "--rerun",
-         ":database:buildViaductEffectiveModel", "--rerun"]
+tasks = ["generateViaductPgPersistenceModel", "--rerun",
+         "buildViaductEffectiveModel", "--rerun"]
 
 def hashes():
     return {str(path.relative_to(generated)): hashlib.sha256(path.read_bytes()).hexdigest()

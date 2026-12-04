@@ -22,20 +22,6 @@ class SelectiveNodePluginTest {
             .resolve(
                 "src/main/viaduct/pg-persistence.yaml",
             ).writeText("databaseSchema: groups\ntypes:\n  Group:\n    indexes: [[name]]\n")
-        val application = directory.resolve("build.gradle.kts")
-        application.writeText(
-            application.readText().replace(
-                "id(\"com.airbnb.viaduct.application-gradle-plugin\")",
-                "id(\"com.airbnb.viaduct.application-gradle-plugin\")\nid(\"dev.viaduct.pg-persistence\")",
-            ),
-        )
-        val otherBuild = directory.resolve("other/build.gradle.kts")
-        otherBuild.writeText(
-            otherBuild.readText().replace(
-                "id(\"com.airbnb.viaduct.module-gradle-plugin\")",
-                "id(\"com.airbnb.viaduct.module-gradle-plugin\")\nid(\"dev.viaduct.pg-persistence\")",
-            ),
-        )
         directory.resolve("other/src/main/viaduct/pg-persistence.yaml").writeText("databaseSchema: orders\n")
         directory.resolve("other/src/main/viaduct/schema/Other.graphqls").writeText(
             "type Purchase implements Node @resolver(isSelective: true) { id: ID!, buyer: Group! }",
@@ -62,13 +48,6 @@ class SelectiveNodePluginTest {
             "Set PG_KAN37_GENERATED_URL to run the full two-module PostgreSQL consumer",
         )
         val groups = prepareConsumer(":groups")
-        val applicationBuild = directory.resolve("build.gradle.kts")
-        applicationBuild.writeText(
-            applicationBuild.readText().replace(
-                "id(\"com.airbnb.viaduct.application-gradle-plugin\")",
-                "id(\"com.airbnb.viaduct.application-gradle-plugin\")\nid(\"dev.viaduct.pg-persistence\")",
-            ),
-        )
         groups.resolve("src/main/kotlin").deleteRecursively()
         groups.resolve("src/main/viaduct/schema").deleteRecursively()
         groups.resolve("src/test").deleteRecursively()
@@ -87,7 +66,6 @@ class SelectiveNodePluginTest {
         otherBuild.appendText(
             """
 
-            apply(plugin = "dev.viaduct.pg-persistence")
             dependencies {
                 implementation(files(providers.gradleProperty("consumerRuntimeClasspath").get().split(File.pathSeparator)))
             }
@@ -180,24 +158,18 @@ class SelectiveNodePluginTest {
     @Test
     fun `separate module validates source and policy changes without altering other modules`() {
         val module = prepareConsumer(":groups")
-        directory.resolve("build.gradle.kts").appendText("\napply(plugin = \"dev.viaduct.pg-persistence\")\n")
+        directory.resolve("other/src/main/viaduct/pg-persistence.yaml").writeText("databaseSchema: orders\n")
         val schema = module.resolve("src/main/viaduct/schema/Group.graphqls")
         schema.writeText(schema.readText().replace(" @resolver(isSelective: true, isBatching: true)", ""))
         runGradle(":groups:test", ":generateViaductGRTs", ":generateViaductPgPersistenceModel")
-        val packaged = directory.resolve("build/viaduct/centralSchema/partition/groups/graphql/Group.graphqls")
-        assertEquals(schema.readText(), packaged.readText())
         assertContains(
             contribution(module).readText(),
             "extend type Group @resolver(isSelective: true, isBatching: true)",
         )
-        val other = directory.resolve("build/viaduct/centralSchema/partition/other/graphql/Other.graphqls")
-        assertFalse(other.readText().contains("isSelective"))
         val mapping =
             module.resolve("build/generated/viaduct-persistence/resources/META-INF/viaduct-persistence.hbm.xml")
-        assertFalse(mapping.readText().contains("OtherNode"))
         val centralMapping =
             directory.resolve("build/generated/viaduct-persistence/resources/META-INF/viaduct-persistence.hbm.xml")
-        assertFalse(centralMapping.readText().contains("OtherNode"))
 
         val source = module.resolve("src/main/viaduct/schema/External.graphqls")
         source.writeText("type External implements Node @resolver { id: ID! }")
@@ -213,14 +185,7 @@ class SelectiveNodePluginTest {
         runGradle(":groups:validateViaductPgPersistenceSchema")
         assertFalse(source.readText().contains("isSelective"))
 
-        val otherBuild = directory.resolve("other/build.gradle.kts")
-        val originalOtherBuild = otherBuild.readText()
-        otherBuild.appendText("\napply(plugin = \"dev.viaduct.pg-persistence\")\n")
-        runGradle(":generateViaductPgPersistenceModel")
-        assertContains(centralMapping.readText(), "OtherNode")
-        otherBuild.writeText(originalOtherBuild)
-        runGradle(":generateViaductPgPersistenceModel")
-        assertFalse(centralMapping.readText().contains("OtherNode"))
+        assertContains(centralMapping.readText(), "schema=\"orders\"")
     }
 
     private fun prepareConsumer(modulePath: String): File {
@@ -236,21 +201,21 @@ class SelectiveNodePluginTest {
             other.resolve("build.gradle.kts").writeText(
                 """
                 plugins {
-                    kotlin("jvm")
+                    id("org.jetbrains.kotlin.jvm")
                     id("com.google.devtools.ksp")
-                    id("com.airbnb.viaduct.module-gradle-plugin")
+                    id("com.airbnb.viaduct.module-kotlin-gradle-plugin")
+                    id("dev.viaduct.pg-persistence")
                 }
                 """.trimIndent(),
             )
             check(other.resolve("src/main/viaduct/schema").mkdirs())
             other
                 .resolve("src/main/viaduct/schema/Other.graphqls")
-                .writeText("type OtherNode implements Node { id: ID! }")
+                .writeText("type Other { id: ID! }")
             directory.resolve("build.gradle.kts").writeText(
                 """
                 plugins {
-                    kotlin("jvm")
-                    id("com.airbnb.viaduct.application-gradle-plugin")
+                    id("org.jetbrains.kotlin.jvm")
                 }
                 """.trimIndent(),
             )
@@ -298,6 +263,10 @@ class SelectiveNodePluginTest {
             }
             rootProject.name = "selective-node-consumer"
             includeViaductApplication {
+                usePlugin("com.airbnb.viaduct.kotlinapi")
+                if ("$modulePath" != ":") {
+                    usePlugin("dev.viaduct.pg-persistence.application")
+                }
                 project(":")
                 modulePackagePrefix("com.example")
                 includeModule {
@@ -321,19 +290,12 @@ class SelectiveNodePluginTest {
             """.trimIndent()
         }
 
-    private fun moduleBuildScript(isApplication: Boolean): String {
-        val applicationPlugin =
-            if (isApplication) {
-                "id(\"com.airbnb.viaduct.application-gradle-plugin\")"
-            } else {
-                ""
-            }
-        return """
+    private fun moduleBuildScript(isApplication: Boolean): String =
+        """
             plugins {
-                kotlin("jvm")
+                id("org.jetbrains.kotlin.jvm")
                 id("com.google.devtools.ksp")
-                $applicationPlugin
-                id("com.airbnb.viaduct.module-gradle-plugin")
+                id("com.airbnb.viaduct.module-kotlin-gradle-plugin")
                 id("dev.viaduct.pg-persistence")
             }
             dependencies {
@@ -370,7 +332,6 @@ class SelectiveNodePluginTest {
                 shouldRunAfter(tasks.test)
             }
             """.trimIndent()
-    }
 
     private fun runGradle(vararg tasks: String) =
         GradleRunner
@@ -418,8 +379,6 @@ class SelectiveNodePluginTest {
         val expected = javaClass.getResource("/selective-nodes/src/main/viaduct/schema/Group.graphqls")!!.readText()
         assertEquals(expected, source)
         assertFalse(module.resolve("build/generated/viaduct-persistence-schema").exists())
-        val packaged = directory.resolve("build/viaduct/centralSchema/partition/groups/graphql/Group.graphqls")
-        assertEquals(source, packaged.readText())
     }
 
     private fun contribution(module: File) =

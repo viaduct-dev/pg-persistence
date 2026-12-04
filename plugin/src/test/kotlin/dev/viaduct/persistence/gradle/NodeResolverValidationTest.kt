@@ -104,7 +104,7 @@ class NodeResolverValidationTest {
             }
         val project = ProjectBuilder.builder().withProjectDir(directory).build()
         val task = project.tasks.register("validate", ValidatePgGraphqlDbsTask::class.java).get()
-        task.centralSchemaDirectory.set(schemaDirectory)
+        task.centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
         task.persistenceConfigFile.from(policy)
 
         task.validate()
@@ -115,7 +115,7 @@ class NodeResolverValidationTest {
         schemaDirectory.resolve("Group.graphqls").writeText(schema)
         val project = ProjectBuilder.builder().withProjectDir(directory).build()
         val task = project.tasks.register("validate", ValidatePgGraphqlDbsTask::class.java).get()
-        task.centralSchemaDirectory.set(schemaDirectory)
+        task.centralSchemaFiles.from(project.fileTree(schemaDirectory) { tree -> tree.include("**/*.graphqls") })
 
         task.validate()
     }

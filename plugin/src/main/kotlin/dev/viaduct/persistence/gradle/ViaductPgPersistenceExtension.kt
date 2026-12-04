@@ -1,12 +1,10 @@
 package dev.viaduct.persistence.gradle
 
-import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 
 abstract class ViaductPgPersistenceExtension {
-    abstract val centralSchemaDirectory: DirectoryProperty
     abstract val replacementHbmXml: RegularFileProperty
     abstract val implicitNamingStrategyClassName: Property<String>
     abstract val physicalNamingStrategyClassName: Property<String>

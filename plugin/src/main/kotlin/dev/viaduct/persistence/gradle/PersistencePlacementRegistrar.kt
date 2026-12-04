@@ -1,98 +1,93 @@
 package dev.viaduct.persistence.gradle
 
 import org.gradle.api.Project
-import viaduct.gradle.ViaductMetamoduleExtension
-import java.security.MessageDigest
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Usage
+import org.gradle.api.tasks.TaskProvider
+import viaduct.gradle.ViaductApplicationConventions
+import viaduct.gradle.ViaductModuleConventions
 
-/** Reuses Viaduct's schema artifact graph; no cross-project task lookup or runtime classpath scan. */
+/** Connects persistence ownership metadata to Viaduct's typed module-manifest contributions. */
 internal object PersistencePlacementRegistrar {
     const val FILE_NAME = "pg-persistence-placement.json"
+    private const val OUTGOING_CONFIGURATION = "viaductPgPersistencePlacements"
+    private const val INCOMING_CONFIGURATION = "viaductPgPersistencePlacementsIn"
+    private const val PLACEMENT_USAGE = "viaduct-pg-persistence-placement"
+    private val PLACEMENT_ATTRIBUTE = Attribute.of("dev.viaduct.pg-persistence.placement", String::class.java)
 
     fun registerModule(
         project: Project,
-        extension: ViaductPgPersistenceExtension,
+        module: ViaductModuleConventions,
     ) {
-        val central = project.extensions.getByType(ViaductMetamoduleExtension::class.java).centralSchemaConfiguration
-        extension.centralSchemaDirectory.convention(project.layout.dir(central.elements.map { it.single().asFile }))
-        val metadata =
-            project.tasks.register(
-                "generateViaductPersistencePlacement",
-                GeneratePersistencePlacementTask::class.java,
-            ) {
-                it.moduleIdentity.set(
-                    project.provider {
-                        project.extensions
-                            .getByType(ViaductMetamoduleExtension::class.java)
-                            .layout.fullTenantPackage
-                    },
-                )
-                it.schemaFiles.from(
-                    project.fileTree("src/main/viaduct/schema") { tree -> tree.include("**/*.graphqls") },
-                )
-                it.persistenceConfigFile.from(project.persistencePolicyFile())
-                it.outputFile.set(
-                    project.layout.buildDirectory.file("generated/viaduct-persistence-placement/$FILE_NAME"),
-                )
+        val placement = modulePlacementTask(project, module)
+        val outgoing =
+            if (project.configurations.names.contains(OUTGOING_CONFIGURATION)) {
+                project.configurations.named(OUTGOING_CONFIGURATION)
+            } else {
+                project.configurations.consumable(OUTGOING_CONFIGURATION) {
+                    it.attributes.attribute(PLACEMENT_ATTRIBUTE, "json")
+                    it.attributes.attribute(
+                        Usage.USAGE_ATTRIBUTE,
+                        project.objects.named(Usage::class.java, PLACEMENT_USAGE),
+                    )
+                    it.outgoing.artifact(placement.flatMap { task -> task.outputFile })
+                }
             }
-        project.configurations.named("viaductSchemaPartition").configure {
-            it.outgoing.artifact(metadata.flatMap { task -> task.outputFile })
+        project.tasks.withType(PersistenceSchemaTask::class.java).configureEach { task ->
+            task.modulePlacementArtifacts.from(placement.flatMap { it.outputFile })
+            task.localModuleIdentity.set(module.layout.fullTenantPackage)
         }
-        project.tasks.withType(PersistenceSchemaTask::class.java).configureEach {
-            it.dependsOn(central)
-            it.modulePlacementArtifacts.from(metadata.flatMap { task -> task.outputFile })
-            it.localModuleIdentity.set(metadata.flatMap { task -> task.moduleIdentity })
+        outgoing.get()
+    }
+
+    fun registerApplication(
+        project: Project,
+        application: ViaductApplicationConventions,
+    ) {
+        val moduleManifests =
+            if (project.configurations.names.contains(INCOMING_CONFIGURATION)) {
+                project.configurations.named(INCOMING_CONFIGURATION)
+            } else {
+                project.configurations.resolvable(INCOMING_CONFIGURATION) {
+                    it.extendsFrom(application.modules.get())
+                    it.isTransitive = false
+                    it.attributes.attribute(PLACEMENT_ATTRIBUTE, "json")
+                    it.attributes.attribute(
+                        Usage.USAGE_ATTRIBUTE,
+                        project.objects.named(Usage::class.java, PLACEMENT_USAGE),
+                    )
+                }
+            }
+        project.tasks.withType(PersistenceSchemaTask::class.java).configureEach { task ->
+            task.modulePlacementArtifacts.from(moduleManifests)
         }
     }
 
-    fun registerApplication(project: Project) {
-        project.tasks.withType(PersistenceSchemaTask::class.java).configureEach {
-            it.modulePlacementArtifacts.from(project.configurations.named("viaductAllSchemaPartitionsIn"))
-        }
-        // Viaduct intentionally copies only SDL. Keep persistence metadata alongside its output,
-        // where module consumers can read it without changing public types or directives.
-        project.tasks.named("assembleViaductCentralSchema").configure { task ->
-            val localPlacements = project.tasks.withType(GeneratePersistencePlacementTask::class.java)
-            task.dependsOn(localPlacements)
-            task.inputs.files(project.provider { localPlacements.map { it.outputFile.get().asFile } })
-            task.inputs.property(
-                "persistenceModuleComponents",
-                project.provider {
-                    project.configurations
-                        .getByName("viaductAllSchemaPartitionsIn")
-                        .incoming.artifacts.artifacts
-                        .map { "${it.id.componentIdentifier.displayName}:${it.file.absolutePath}" }
-                        .sorted()
-                },
+    private fun modulePlacementTask(
+        project: Project,
+        module: ViaductModuleConventions,
+    ): TaskProvider<GeneratePersistencePlacementTask> {
+        if (project.tasks.names.contains("generateViaductPersistencePlacement")) {
+            return project.tasks.named(
+                "generateViaductPersistencePlacement",
+                GeneratePersistencePlacementTask::class.java,
             )
-            task.doLast {
-                val destination =
-                    task.outputs.files.singleFile
-                        .resolve(".persistence")
-                check(!destination.exists() || destination.deleteRecursively()) {
-                    "Could not replace persistence placement metadata in $destination"
-                }
-                val localArtifacts = localPlacements.flatMap { it.schemaFiles.files + it.outputFile.get().asFile }
-                val artifacts = project.configurations.getByName("viaductAllSchemaPartitionsIn").files + localArtifacts
-                val components =
-                    project.configurations
-                        .getByName("viaductAllSchemaPartitionsIn")
-                        .incoming.artifacts.artifacts
-                        .groupBy { it.id.componentIdentifier }
-                        .values
-                        .map { component -> component.map { it.file } }
-                PersistenceModuleManifest.write(destination, components, localArtifacts)
-                PersistencePlacementArtifacts.files(artifacts).forEach { file ->
-                    val contents = file.readBytes()
-                    val key =
-                        MessageDigest
-                            .getInstance("SHA-256")
-                            .digest(contents)
-                            .joinToString("") { "%02x".format(it) }
-                    val directory = destination.resolve(key)
-                    check(directory.isDirectory || directory.mkdirs())
-                    file.copyTo(directory.resolve(FILE_NAME), overwrite = true)
-                }
-            }
         }
+        val task =
+            project.tasks.register(
+                "generateViaductPersistencePlacement",
+                GeneratePersistencePlacementTask::class.java,
+            ) { placement ->
+                placement.group = "viaduct"
+                placement.moduleIdentity.set(module.layout.fullTenantPackage)
+                placement.schemaFiles.from(module.schemaSources)
+                placement.persistenceConfigFile.from(project.persistencePolicyFile())
+                placement.outputFile.set(
+                    project.layout.buildDirectory.file(
+                        "generated/viaduct-persistence-placement/$FILE_NAME",
+                    ),
+                )
+            }
+        return task
     }
 }

@@ -18,7 +18,11 @@ class PersistenceModuleManifestTest {
     @Test
     fun `external modules need no persistence plugin or individual exclusions`() {
         val (schema, placement) = fixture()
-        val model = PersistenceSchemaModelLoader.build(schema, null, modulePlacementArtifacts = listOf(placement))
+        val model = PersistenceSchemaModelLoader.build(
+            schema,
+            null,
+            modulePlacementArtifacts = listOf(placement, manifest(schema)),
+        )
         assertEquals(listOf("Person"), model.entities.map { it.graphqlName })
         assertEquals("people", model.entities.single().databaseSchema)
         assertContains(
@@ -35,7 +39,7 @@ class PersistenceModuleManifestTest {
         val (schema, _) = fixture()
         assertContains(
             assertFailsWith<IllegalArgumentException> {
-                PersistenceSchemaModelLoader.build(schema, null)
+                PersistenceSchemaModelLoader.build(schema, null, modulePlacementArtifacts = listOf(manifest(schema)))
             }.message.orEmpty(),
             "Missing persistence placement artifacts for modules: example.people",
         )
@@ -46,7 +50,11 @@ class PersistenceModuleManifestTest {
         val (schema, placement) = fixture(emptyList())
         assertContains(
             assertFailsWith<IllegalArgumentException> {
-                PersistenceSchemaModelLoader.build(schema, null, modulePlacementArtifacts = listOf(placement))
+                PersistenceSchemaModelLoader.build(
+                    schema,
+                    null,
+                    modulePlacementArtifacts = listOf(placement, manifest(schema)),
+                )
             }.message.orEmpty(),
             "Missing persistence placement metadata for Person",
         )
@@ -67,7 +75,7 @@ class PersistenceModuleManifestTest {
         assertEquals(
             listOf("Person"),
             PersistenceSchemaModelLoader
-                .build(schema, null, modulePlacementArtifacts = listOf(placement))
+                .build(schema, null, modulePlacementArtifacts = listOf(placement, manifest(schema)))
                 .entities
                 .map { it.graphqlName },
         )
@@ -81,7 +89,14 @@ class PersistenceModuleManifestTest {
                 writeText("type External implements Node { id: ID! }")
             }
         PersistenceModuleManifest.write(schema.resolve(".persistence"), listOf(listOf(external)))
-        assertEquals(emptyList(), PersistenceSchemaModelLoader.build(schema, null).entities)
+        assertEquals(
+            emptyList(),
+            PersistenceSchemaModelLoader.build(
+                schema,
+                null,
+                modulePlacementArtifacts = listOf(manifest(schema)),
+            ).entities,
+        )
     }
 
     @Test
@@ -97,7 +112,11 @@ class PersistenceModuleManifestTest {
         )
         assertContains(
             assertFailsWith<IllegalArgumentException> {
-                PersistenceSchemaModelLoader.build(schema, null, modulePlacementArtifacts = listOf(placement))
+                PersistenceSchemaModelLoader.build(
+                    schema,
+                    null,
+                    modulePlacementArtifacts = listOf(placement, manifest(schema)),
+                )
             }.message.orEmpty(),
             "Conflicting external and persistent type ownership",
         )
@@ -130,4 +149,6 @@ class PersistenceModuleManifestTest {
         )
         return schema to placement
     }
+
+    private fun manifest(schema: File): File = schema.resolve(".persistence/${PersistenceModuleManifest.FILE_NAME}")
 }

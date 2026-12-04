@@ -75,7 +75,7 @@ abstract class HibernateSchemaDiffTask : PersistenceSchemaTask() {
     private fun createMetadataConfiguration(): HibernateMetadataConfiguration {
         val semanticModel =
             PersistenceSchemaModelLoader.build(
-                centralSchemaDirectory.get().asFile,
+                centralSchemaFiles.files,
                 persistenceConfigFile.files.singleOrNull(),
                 modulePlacementArtifacts = modulePlacementArtifacts.files,
                 localModuleIdentity = localModuleIdentity.orNull,
