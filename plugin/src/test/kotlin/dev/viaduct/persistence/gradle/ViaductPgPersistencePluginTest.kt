@@ -62,14 +62,12 @@ class ViaductPgPersistencePluginTest {
     }
 
     @Test
-    fun `works in a module-only consumer with no assembleViaductCentralSchema task`() {
+    fun `single-module application uses Viaduct validated central schema files`() {
         val projectDirectory =
             Files.createTempDirectory("viaduct-persistence-module-only-consumer").toFile()
         try {
-            writeConsumerFiles(projectDirectory, "module-only-consumer", moduleOnlyBuildScript())
-            val moduleSchemaDir = projectDirectory.resolve("src/main/viaduct/schema")
-            moduleSchemaDir.ensureDirectory()
-            moduleSchemaDir.resolve("Model.graphqls").writeText(effectiveSchema())
+            writeConsumerFiles(projectDirectory, "single-module-consumer", effectiveBuildScript())
+            writeSchema(projectDirectory, effectiveSchema())
             runGradle(
                 projectDirectory,
                 "generateViaductPgPersistenceModel",
@@ -163,14 +161,39 @@ class ViaductPgPersistencePluginTest {
     ) {
         directory.resolve("settings.gradle.kts").writeText(settingsScript(projectName))
         directory.resolve("build.gradle.kts").writeText(buildScript)
+        directory.resolve("tenant").ensureDirectory()
+        directory.resolve("tenant/build.gradle.kts").writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.jvm")
+                id("com.google.devtools.ksp")
+                id("com.airbnb.viaduct.module-kotlin-gradle-plugin")
+            }
+            dependencies {
+                implementation(files(
+                    providers.gradleProperty("consumerRuntimeClasspath").get().split(File.pathSeparator)
+                ))
+            }
+            """.trimIndent(),
+        )
     }
 
     private fun writeSchema(
         directory: java.io.File,
         schema: String,
     ) {
-        directory.resolve("schema").ensureDirectory()
-        directory.resolve("schema/Model.graphqls").writeText(schema)
+        val lines = schema.lines()
+        val directives = lines.filter { it.trimStart().startsWith("directive @") }
+        if (directives.isNotEmpty()) {
+            val appSchemaDirectory = directory.resolve("src/main/viaduct/schema")
+            appSchemaDirectory.ensureDirectory()
+            appSchemaDirectory.resolve("Directives.graphqls").writeText(directives.joinToString("\n"))
+        }
+        val schemaDirectory = directory.resolve("tenant/src/main/viaduct/schema")
+        schemaDirectory.ensureDirectory()
+        schemaDirectory.resolve("Model.graphqls").writeText(
+            lines.filterNot { it.trimStart().startsWith("directive @") }.joinToString("\n"),
+        )
     }
 
     private fun runGradle(
@@ -179,9 +202,28 @@ class ViaductPgPersistencePluginTest {
     ) = GradleRunner
         .create()
         .withProjectDir(directory)
-        .withPluginClasspath()
-        .withArguments(*arguments, "--stacktrace")
+        .withPluginClasspath(pluginClasspath())
+        .withArguments(
+            *arguments,
+            "-PconsumerRuntimeClasspath=${System.getProperty("consumerRuntimeClasspath")}",
+            "--stacktrace",
+        )
         .build()
+
+    private fun pluginClasspath(): List<java.io.File> {
+        val metadata =
+            java.util.Properties().apply {
+                ViaductPgPersistencePluginTest::class.java
+                    .getResource("/plugin-under-test-metadata.properties")!!
+                    .readText()
+                    .reader()
+                    .use { load(it) }
+            }
+        return (
+            metadata.getProperty("implementation-classpath") + java.io.File.pathSeparator +
+                System.getProperty("consumerPluginClasspath")
+        ).split(java.io.File.pathSeparator).map { java.io.File(it) }.distinct()
+    }
 
     private fun assertEffectiveModel(directory: java.io.File) {
         val mapping =
@@ -205,59 +247,46 @@ class ViaductPgPersistencePluginTest {
         """
         pluginManagement {
             repositories {
+                maven("https://central.sonatype.com/repository/maven-snapshots/")
                 mavenLocal()
                 gradlePluginPortal()
             }
         }
+        plugins {
+            id("com.airbnb.viaduct.settings-gradle-plugin")
+        }
         dependencyResolutionManagement {
             repositories {
+                maven("https://central.sonatype.com/repository/maven-snapshots/")
                 mavenLocal()
                 mavenCentral()
             }
         }
         rootProject.name = "$projectName"
+        include(":tenant")
+        includeViaductApplication {
+            usePlugin("com.airbnb.viaduct.kotlinapi")
+            usePlugin("dev.viaduct.pg-persistence.application")
+            project(":")
+            modulePackagePrefix("com.example")
+            includeModule {
+                project(":tenant")
+                modulePackageSuffix("tenant")
+            }
+        }
         """.trimIndent()
 
     private fun effectiveBuildScript(): String =
         """
         plugins {
-            kotlin("jvm") version "2.3.21"
-            id("dev.viaduct.pg-persistence")
+            id("org.jetbrains.kotlin.jvm")
         }
-
-        tasks.register("assembleViaductCentralSchema")
-
-        viaductPgPersistence {
-            centralSchemaDirectory.set(file("schema"))
-        }
-        """.trimIndent()
-
-    /**
-     * No `assembleViaductCentralSchema` task registered at all — simulates a Viaduct *module*
-     * project (e.g. a dedicated persistence tenant) with no sibling application in the same
-     * Gradle project. `centralSchemaDirectory` is left unset so it falls back to its
-     * `src/main/viaduct/schema` convention.
-     */
-    private fun moduleOnlyBuildScript(): String =
-        """
-        plugins {
-            kotlin("jvm") version "2.3.21"
-            id("dev.viaduct.pg-persistence")
-        }
-
         """.trimIndent()
 
     private fun resourceBuildScript(): String =
         """
         plugins {
-            kotlin("jvm") version "2.3.21"
-            id("dev.viaduct.pg-persistence")
-        }
-
-        tasks.register("assembleViaductCentralSchema")
-
-        viaductPgPersistence {
-            centralSchemaDirectory.set(file("schema"))
+            id("org.jetbrains.kotlin.jvm")
         }
 
         val mainResources = sourceSets.main.get().resources.sourceDirectories
@@ -347,6 +376,7 @@ class ViaductPgPersistencePluginTest {
 
         type PersonPage @connection {
           edges: [PersonLink!]!
+          pageInfo: PageInfo!
         }
 
         type PersonLink @edge {

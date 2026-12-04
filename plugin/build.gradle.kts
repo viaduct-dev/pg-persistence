@@ -8,10 +8,8 @@ val viaductVersion: String by project
 
 dependencies {
     implementation(project(":runtime"))
+    implementation("com.airbnb.viaduct.gradle:conventions:$viaductVersion")
     implementation("com.airbnb.viaduct:buildtime:$viaductVersion")
-    implementation("com.airbnb.viaduct.gradle:metamodule:$viaductVersion") {
-        isTransitive = false
-    }
     implementation("com.airbnb.viaduct.gradle:common:$viaductVersion") {
         isTransitive = false
     }
@@ -32,18 +30,26 @@ dependencies {
     testImplementation("io.ktor:ktor-client-mock:3.2.0")
     testRuntimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("com.h2database:h2:2.3.232")
+    testImplementation("org.javassist:javassist:3.28.0-GA")
     testImplementation("com.willowtreeapps.assertk:assertk-jvm:0.28.1")
 }
 
 gradlePlugin {
     plugins {
+        create("viaductPgPersistenceApplication") {
+            id = "dev.viaduct.pg-persistence.application"
+            implementationClass =
+                "dev.viaduct.persistence.gradle.ViaductPgPersistenceSettingsPlugin"
+            displayName = "PG Persistence :: Application Extension"
+            description =
+                "Builds persistence artifacts from a Viaduct application's validated central schema"
+        }
         create("viaductPgPersistence") {
             id = "dev.viaduct.pg-persistence"
             implementationClass =
                 "dev.viaduct.persistence.gradle.ViaductPgPersistencePlugin"
-            displayName = "PG Persistence"
-            description =
-                "Generates Hibernate metadata and database review artifacts from Viaduct GraphQL"
+            displayName = "PG Persistence :: Module Extension"
+            description = "Generates persistence artifacts from a Viaduct module's central schema"
         }
     }
 }

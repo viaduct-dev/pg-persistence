@@ -50,7 +50,7 @@ internal class HibernateDiffTaskRegistrar(
                 val diffFile =
                     project.layout.buildDirectory
                         .file("schema-diff/hibernate-raw-review.postgresql.sql")
-                task.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+                task.centralSchemaFiles.from(extension.centralSchemaFiles)
                 task.mappingFile.set(
                     layout.generatedRoot.map { root ->
                         root.file("resources/META-INF/viaduct-persistence.hbm.xml")

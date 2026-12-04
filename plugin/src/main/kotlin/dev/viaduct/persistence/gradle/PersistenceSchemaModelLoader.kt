@@ -12,7 +12,6 @@ import java.io.File
 
 /** Rebuilds the semantic model from the same declarative inputs used by source generation. */
 internal object PersistenceSchemaModelLoader {
-    @Suppress("LongParameterList") // Placement inputs complement the existing schema/validation inputs.
     fun build(
         centralSchemaDirectory: File,
         persistenceConfigFile: File?,
@@ -20,15 +19,33 @@ internal object PersistenceSchemaModelLoader {
         schemaContributions: Collection<File> = emptyList(),
         modulePlacementArtifacts: Collection<File> = emptyList(),
         localModuleIdentity: String? = null,
+    ): PersistenceModel =
+        build(
+            centralSchemaFiles = schemaFiles(centralSchemaDirectory),
+            persistenceConfigFile = persistenceConfigFile,
+            validateSelectiveResolvers = validateSelectiveResolvers,
+            schemaContributions = schemaContributions,
+            modulePlacementArtifacts = modulePlacementArtifacts,
+            localModuleIdentity = localModuleIdentity,
+        )
+
+    @Suppress("LongParameterList") // Placement inputs complement the existing schema/validation inputs.
+    fun build(
+        centralSchemaFiles: Collection<File>,
+        persistenceConfigFile: File?,
+        validateSelectiveResolvers: Boolean = false,
+        schemaContributions: Collection<File> = emptyList(),
+        modulePlacementArtifacts: Collection<File> = emptyList(),
+        localModuleIdentity: String? = null,
     ): PersistenceModel {
-        val schemaFiles = schemaFiles(centralSchemaDirectory) + schemaContributions.sorted()
+        val schemaFiles = schemaFiles(centralSchemaFiles) + schemaContributions.sorted()
         val registry = TypeDefinitionRegistry()
         schemaFiles.forEach { registry.merge(SchemaParser().parse(it)) }
         // Module-local schemas rely on Viaduct's built-in Node, scalars, and directives.
         DefaultSchemaFactory.addDefaults(registry, allowExisting = true)
         val schema = ViaductSchemaFactory.fromTypeDefinitionRegistry(registry)
         val config = PersistenceConfig.load(persistenceConfigFile)
-        val placements = modulePlacementArtifacts + centralSchemaDirectory.resolve(".persistence")
+        val placements = modulePlacementArtifacts
         val externalTypes = PersistenceModuleManifest.externalTypes(placements)
         val policy = PersistenceModulePolicies.merge(config, placements)
         val discoveredTypeNames = discoverPersistentTypeNames(schemaFiles, schema)
@@ -62,6 +79,16 @@ internal object PersistenceSchemaModelLoader {
         )
     }
 
+    fun schemaFiles(files: Collection<File>): List<File> =
+        files
+            .filter { it.isFile && it.extension == "graphqls" }
+            .sortedBy { it.absolutePath }
+            .also {
+                require(it.isNotEmpty()) {
+                    "No validated Viaduct central schema files were provided"
+                }
+            }
+
     fun schemaFiles(directory: File): List<File> =
         directory
             .walkTopDown()
@@ -73,4 +100,5 @@ internal object PersistenceSchemaModelLoader {
                     "No assembled Viaduct schema files found in $directory"
                 }
             }
+
 }

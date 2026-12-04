@@ -52,7 +52,7 @@ abstract class BuildEffectiveHibernateModelTask : PersistenceSchemaTask() {
     fun buildEffectiveModel() {
         val semanticModel =
             PersistenceSchemaModelLoader.build(
-                centralSchemaDirectory = centralSchemaDirectory.get().asFile,
+                centralSchemaFiles = centralSchemaFiles.files,
                 persistenceConfigFile = persistenceConfigFile.files.singleOrNull(),
                 modulePlacementArtifacts = modulePlacementArtifacts.files,
                 localModuleIdentity = localModuleIdentity.orNull,

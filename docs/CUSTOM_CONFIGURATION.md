@@ -4,20 +4,23 @@ PG Persistence generates Hibernate metadata only to describe the PostgreSQL mode
 generated SQL and pg_graphql. Most applications should use its defaults. The settings below change
 that generated database description and should be covered by application migration tests.
 
-## Use a different assembled schema directory
+## Use a different central schema file collection
 
-The plugin uses the output of `assembleViaductCentralSchema` when that task exists. In a module
-without that task, it uses `src/main/viaduct/schema`.
+Both extension scopes consume Viaduct's `centralSchemaFiles` provider, which carries the dependency
+on validated central-schema assembly. A standalone module consumer without Viaduct topology falls
+back to `src/main/viaduct/schema`.
 
-Override the directory only when the assembled Viaduct schema is written somewhere else:
+Override the files only when the complete assembled schema is written somewhere else:
 
 ```kotlin
 viaductPgPersistence {
-    centralSchemaDirectory.set(layout.buildDirectory.dir("custom/central-schema"))
+    centralSchemaFiles.setFrom(fileTree(layout.buildDirectory.dir("custom/central-schema")) {
+        include("**/*.graphqls")
+    })
 }
 ```
 
-The directory must contain the complete schema from which persistent `Node` types should be
+The collection must contain the complete schema from which persistent `Node` types should be
 discovered. Pointing it at only part of an application's schema can omit tables or relationships
 from generated output.
 

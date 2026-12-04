@@ -12,24 +12,6 @@ internal object ViaductPgPersistenceExtensionDefaults {
                 "viaductPgPersistence",
                 ViaductPgPersistenceExtension::class.java,
             ).apply {
-                // Matches `com.airbnb.viaduct.application-gradle-plugin`'s
-                // `assembleViaductCentralSchema` output path when that task is present (today's
-                // monolithic single-project consumers). A Viaduct *module* project with no
-                // sibling application (e.g. a dedicated persistence tenant) never has that task,
-                // so this instead falls back to the module's own local schema source directory —
-                // fine because such a module owns its entire persistent Node schema and needs no
-                // cross-module central assembly to generate its Hibernate model.
-                centralSchemaDirectory.convention(
-                    project.provider {
-                        if (project.tasks.names.contains("assembleViaductCentralSchema")) {
-                            project.layout.buildDirectory
-                                .dir("viaduct/centralSchema")
-                                .get()
-                        } else {
-                            project.layout.projectDirectory.dir("src/main/viaduct/schema")
-                        }
-                    },
-                )
                 implicitNamingStrategyClassName.convention(
                     ViaductImplicitNamingStrategy::class.java.name,
                 )

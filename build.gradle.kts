@@ -5,7 +5,7 @@ plugins {
     id("io.gitlab.arturbosch.detekt") version "1.23.8" apply false
 }
 
-val releaseVersion = providers.gradleProperty("releaseVersion").orElse("0.1.0-viaduct3-SNAPSHOT")
+val releaseVersion = providers.gradleProperty("releaseVersion").orElse("4.0.0-SNAPSHOT")
 val viaductVersion: String by project
 
 allprojects {

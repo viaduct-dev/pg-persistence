@@ -15,7 +15,7 @@ internal class HibernateSnapshotTaskRegistrar(
             task.description =
                 "Write a review-only Liquibase snapshot of the generated Hibernate model."
             task.dependsOn(effective)
-            task.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+            task.centralSchemaFiles.from(extension.centralSchemaFiles)
             task.mappingFile.set(
                 layout.generatedRoot.map { root ->
                     root.file("resources/META-INF/viaduct-persistence.hbm.xml")

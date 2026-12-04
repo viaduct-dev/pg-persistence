@@ -3,19 +3,20 @@ package dev.viaduct.persistence.gradle
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
-import viaduct.gradle.ViaductSchemaContributions
+import viaduct.gradle.ViaductModuleConventions
+import viaduct.gradle.viaductSchemaContributions
 
 internal object SelectiveNodeSchemaRegistrar {
     fun register(
         project: Project,
-        extension: ViaductPgPersistenceExtension,
+        module: ViaductModuleConventions,
     ) {
         val parser =
             project.configurations.create("viaductPgPersistenceResolverParser") {
                 it.isCanBeConsumed = false
                 it.isCanBeResolved = true
             }
-        project.dependencies.add(parser.name, "org.jetbrains.kotlin:kotlin-compiler-embeddable:2.1.0")
+        project.dependencies.add(parser.name, "org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.21")
         val generate =
             project.tasks.register(
                 "generateViaductPgPersistenceSchemaContributions",
@@ -24,9 +25,7 @@ internal object SelectiveNodeSchemaRegistrar {
                 it.group = "viaduct"
                 it.parserClasspath.from(parser)
                 it.description = "Infer selective node resolver metadata from Kotlin resolver declarations."
-                it.schemaFiles.from(
-                    project.fileTree("src/main/viaduct/schema") { tree -> tree.include("**/*.graphqls") },
-                )
+                it.schemaFiles.from(module.schemaSources)
                 it.outputDirectory.set(
                     project.layout.buildDirectory.dir(
                         "generated/viaduct-persistence-schema-contributions",
@@ -34,11 +33,9 @@ internal object SelectiveNodeSchemaRegistrar {
                 )
             }
         wireResolverSources(project, generate)
-        project.extensions.getByType(ViaductSchemaContributions::class.java).register(
-            "dev.viaduct.pg-persistence",
-            project.objects.fileCollection().from(generate),
-        )
-        registerLocalValidation(project, extension, generate)
+        project.viaductSchemaContributions
+            .create(PLUGIN_ID, "selective-node-resolvers")
+            .from(project.files(generate.flatMap { it.outputDirectory }))
     }
 
     private fun wireResolverSources(
@@ -70,29 +67,4 @@ internal object SelectiveNodeSchemaRegistrar {
         }
     }
 
-    private fun registerLocalValidation(
-        project: Project,
-        extension: ViaductPgPersistenceExtension,
-        generate: TaskProvider<GenerateSelectiveNodeSchemaContributionsTask>,
-    ) {
-        project.tasks.withType(ValidatePgGraphqlDbsTask::class.java).configureEach { task ->
-            // Explicit local-schema overrides need the contribution. Preserve the directory
-            // provider's producer dependencies instead of querying it during task-graph discovery.
-            task.schemaContributionFiles.from(
-                extension.centralSchemaDirectory.map { directory ->
-                    if (directory.asFile == project.file("src/main/viaduct/schema")) {
-                        generate
-                            .get()
-                            .outputDirectory
-                            .get()
-                            .asFileTree.files
-                            .filter { it.extension == "graphqls" }
-                    } else {
-                        emptyList<java.io.File>()
-                    }
-                },
-            )
-            task.dependsOn(generate)
-        }
-    }
 }

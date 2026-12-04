@@ -64,7 +64,7 @@ internal class ApprovalMigrationFixture private constructor(
         val project = ProjectBuilder.builder().withProjectDir(generated).build()
         val raw = generated.resolve("raw.postgresql.sql")
         project.tasks.register("diff", HibernateSchemaDiffTask::class.java).get().apply {
-            centralSchemaDirectory.set(schema.parentFile)
+            centralSchemaFiles.from(project.fileTree(schema.parentFile) { tree -> tree.include("**/*.graphqls") })
             mappingFile.set(generated.resolve("resources/META-INF/viaduct-persistence.hbm.xml"))
             modelClasspath.from(System.getProperty("java.class.path").split(File.pathSeparator).map(::File))
             implicitNamingStrategyClassName.set(ViaductImplicitNamingStrategy::class.java.name)

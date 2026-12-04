@@ -7,7 +7,12 @@ pluginManagement {
         gradlePluginPortal()
     }
     val viaductVersion: String by settings
-    plugins { id("com.airbnb.viaduct.settings-gradle-plugin") version viaductVersion }
+    val persistenceVersion: String by settings
+    plugins {
+        id("com.airbnb.viaduct.settings-gradle-plugin") version viaductVersion
+        id("com.airbnb.viaduct.kotlinapi") version viaductVersion
+        id("dev.viaduct.pg-persistence.application") version persistenceVersion
+    }
 }
 buildscript {
     val viaductVersion: String by settings
@@ -27,7 +32,11 @@ buildscript {
         configurations.pinViaductVersions()
     }
 }
-plugins { id("com.airbnb.viaduct.settings-gradle-plugin") }
+plugins {
+    id("com.airbnb.viaduct.settings-gradle-plugin")
+    id("com.airbnb.viaduct.kotlinapi") apply false
+    id("dev.viaduct.pg-persistence.application") apply false
+}
 includeBuild(System.getenv("PG_PERSISTENCE_SOURCE") ?: "../../..")
 val viaductVersion: String by settings
 dependencyResolutionManagement {
@@ -40,6 +49,8 @@ dependencyResolutionManagement {
 rootProject.name = "oauth-provider-sample"
 include(":common")
 includeViaductApplication {
+    usePlugin("com.airbnb.viaduct.kotlinapi")
+    usePlugin("dev.viaduct.pg-persistence.application")
     project(":")
     modulePackagePrefix("com.example")
     includeModule { project(":database"); modulePackageSuffix("database") }

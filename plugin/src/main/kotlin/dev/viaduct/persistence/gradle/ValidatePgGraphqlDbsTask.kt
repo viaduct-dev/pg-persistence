@@ -11,7 +11,7 @@ abstract class ValidatePgGraphqlDbsTask : PersistenceSchemaTask() {
     @TaskAction
     fun validate() {
         PersistenceSchemaModelLoader.build(
-            centralSchemaDirectory = centralSchemaDirectory.get().asFile,
+            centralSchemaFiles = centralSchemaFiles.files,
             persistenceConfigFile = persistenceConfigFile.files.singleOrNull(),
             validateSelectiveResolvers = true,
             schemaContributions = schemaContributionFiles.files,

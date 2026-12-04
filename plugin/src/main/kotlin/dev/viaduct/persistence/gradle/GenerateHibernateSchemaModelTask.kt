@@ -20,7 +20,7 @@ abstract class GenerateHibernateSchemaModelTask : PersistenceSchemaTask() {
     fun generate() {
         val model =
             PersistenceSchemaModelLoader.build(
-                centralSchemaDirectory = centralSchemaDirectory.get().asFile,
+                centralSchemaFiles = centralSchemaFiles.files,
                 persistenceConfigFile = persistenceConfigFile.files.singleOrNull(),
                 modulePlacementArtifacts = modulePlacementArtifacts.files,
                 localModuleIdentity = localModuleIdentity.orNull,

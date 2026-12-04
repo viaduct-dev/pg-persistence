@@ -50,7 +50,7 @@ abstract class HibernateSchemaSnapshotTask : PersistenceSchemaTask() {
         destination.ensureParentDirectory()
         val semanticModel =
             PersistenceSchemaModelLoader.build(
-                centralSchemaDirectory.get().asFile,
+                centralSchemaFiles.files,
                 persistenceConfigFile.files.singleOrNull(),
                 modulePlacementArtifacts = modulePlacementArtifacts.files,
                 localModuleIdentity = localModuleIdentity.orNull,

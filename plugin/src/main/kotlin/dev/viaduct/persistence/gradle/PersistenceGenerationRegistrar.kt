@@ -16,9 +16,8 @@ internal class PersistenceGenerationRegistrar(
                 ValidatePgGraphqlDbsTask::class.java,
             ) {
                 it.group = "verification"
-                it.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+                it.centralSchemaFiles.from(extension.centralSchemaFiles)
                 it.persistenceConfigFile.from(project.persistencePolicyFile())
-                dependOnCentralSchemaAssemblyIfPresent(it)
             }
         val generate =
             project.tasks.register(
@@ -28,27 +27,12 @@ internal class PersistenceGenerationRegistrar(
                 it.group = "build"
                 it.description =
                     "Generate dynamic Hibernate mappings from the assembled Viaduct schema."
-                dependOnCentralSchemaAssemblyIfPresent(it)
-                it.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+                it.centralSchemaFiles.from(extension.centralSchemaFiles)
                 it.outputDirectory.set(layout.generatedRoot)
                 it.replacementHbmXml.set(extension.replacementHbmXml)
                 it.persistenceConfigFile.from(project.persistencePolicyFile())
             }
         wireGeneratedSources(validate, generate)
-    }
-
-    /**
-     * `assembleViaductCentralSchema` is registered by `com.airbnb.viaduct.application-gradle-plugin`
-     * and only exists on a Viaduct *application* project — a Viaduct *module* project (e.g. a
-     * dedicated persistence tenant with no sibling application in the same Gradle project) never
-     * has it. Depend on it when present (today's monolithic single-project consumers, unchanged);
-     * skip the dependency otherwise and rely on [ViaductPgPersistenceExtensionDefaults]'s
-     * `centralSchemaDirectory` convention falling back to the module's own local schema directory.
-     */
-    private fun dependOnCentralSchemaAssemblyIfPresent(task: org.gradle.api.Task) {
-        if (project.tasks.names.contains("assembleViaductCentralSchema")) {
-            task.dependsOn("assembleViaductCentralSchema")
-        }
     }
 
     private fun wireGeneratedSources(

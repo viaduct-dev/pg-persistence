@@ -20,7 +20,7 @@ internal class EffectiveModelRegistrar(
                 it.description =
                     "Build effective Hibernate metadata and database overlay artifacts."
                 it.dependsOn("classes")
-                it.centralSchemaDirectory.set(extension.centralSchemaDirectory)
+                it.centralSchemaFiles.from(extension.centralSchemaFiles)
                 it.persistenceConfigFile.from(project.persistencePolicyFile())
                 it.mappingFile.set(
                     layout.generatedRoot.map { root ->
