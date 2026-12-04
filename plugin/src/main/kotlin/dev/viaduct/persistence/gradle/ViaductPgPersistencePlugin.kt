@@ -13,7 +13,8 @@ class ViaductPgPersistencePlugin : Plugin<Project> {
         project.pluginManager.apply(ViaductPgPersistenceModuleStubPlugin::class.java)
         val extension = project.extensions.getByType(ViaductPgPersistenceExtension::class.java)
         project.plugins.withId("org.jetbrains.kotlin.jvm") {
-            KotlinPersistenceProjectConfigurator(project, extension).configure()
+            val module = project.extensions.getByType(ViaductModuleConventions::class.java)
+            KotlinPersistenceProjectConfigurator(project, extension, module.centralSchemaFiles).configure()
         }
     }
 }
@@ -24,9 +25,9 @@ class ViaductPgPersistenceApplicationPlugin : Plugin<Project> {
         project.pluginManager.apply(ViaductApplicationConventionsPlugin::class.java)
         val extension = ViaductPgPersistenceExtensionDefaults.register(project)
         val application = project.extensions.getByType(ViaductApplicationConventions::class.java)
-        PersistencePlacementRegistrar.registerApplication(project, extension, application)
+        PersistencePlacementRegistrar.registerApplication(project, application)
         project.plugins.withId("org.jetbrains.kotlin.jvm") {
-            KotlinPersistenceProjectConfigurator(project, extension).configure()
+            KotlinPersistenceProjectConfigurator(project, extension, application.centralSchemaFiles).configure()
         }
     }
 }
@@ -37,7 +38,7 @@ class ViaductPgPersistenceModuleStubPlugin : Plugin<Project> {
         project.pluginManager.apply(ViaductModuleConventionsPlugin::class.java)
         val extension = ViaductPgPersistenceExtensionDefaults.register(project)
         val module = project.extensions.getByType(ViaductModuleConventions::class.java)
-        PersistencePlacementRegistrar.registerModule(project, extension, module)
+        PersistencePlacementRegistrar.registerModule(project, module)
         SelectiveNodeSchemaRegistrar.register(project, module)
     }
 }

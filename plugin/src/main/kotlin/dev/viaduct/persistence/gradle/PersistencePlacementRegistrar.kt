@@ -17,10 +17,8 @@ internal object PersistencePlacementRegistrar {
 
     fun registerModule(
         project: Project,
-        extension: ViaductPgPersistenceExtension,
         module: ViaductModuleConventions,
     ) {
-        extension.centralSchemaFiles.from(module.centralSchemaFiles)
         val placement = modulePlacementTask(project, module)
         val outgoing =
             if (project.configurations.names.contains(OUTGOING_CONFIGURATION)) {
@@ -44,10 +42,8 @@ internal object PersistencePlacementRegistrar {
 
     fun registerApplication(
         project: Project,
-        extension: ViaductPgPersistenceExtension,
         application: ViaductApplicationConventions,
     ) {
-        extension.centralSchemaFiles.from(application.centralSchemaFiles)
         val moduleManifests =
             if (project.configurations.names.contains(INCOMING_CONFIGURATION)) {
                 project.configurations.named(INCOMING_CONFIGURATION)

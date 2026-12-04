@@ -1,12 +1,14 @@
 package dev.viaduct.persistence.gradle
 
 import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.TaskProvider
 
 /** Registers schema validation, dynamic Hibernate mapping generation, and resource wiring. */
 internal class PersistenceGenerationRegistrar(
     private val project: Project,
     private val extension: ViaductPgPersistenceExtension,
+    private val centralSchemaFiles: FileCollection,
     private val layout: PersistenceBuildLayout,
 ) {
     fun register() {
@@ -16,7 +18,7 @@ internal class PersistenceGenerationRegistrar(
                 ValidatePgGraphqlDbsTask::class.java,
             ) {
                 it.group = "verification"
-                it.centralSchemaFiles.from(extension.centralSchemaFiles)
+                it.centralSchemaFiles.from(centralSchemaFiles)
                 it.persistenceConfigFile.from(project.persistencePolicyFile())
             }
         val generate =
@@ -27,7 +29,7 @@ internal class PersistenceGenerationRegistrar(
                 it.group = "build"
                 it.description =
                     "Generate dynamic Hibernate mappings from the assembled Viaduct schema."
-                it.centralSchemaFiles.from(extension.centralSchemaFiles)
+                it.centralSchemaFiles.from(centralSchemaFiles)
                 it.outputDirectory.set(layout.generatedRoot)
                 it.replacementHbmXml.set(extension.replacementHbmXml)
                 it.persistenceConfigFile.from(project.persistencePolicyFile())
